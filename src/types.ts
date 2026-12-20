@@ -1,3 +1,5 @@
+export type Timing = "hidden" | "action" | "reaction";
+
 export interface Card {
   oracleId: string;
   name: string;
@@ -14,6 +16,7 @@ export interface Card {
   img: string;
   imgFallback: string;
   isHiddenCard: boolean;
+  timing: Timing[];
   copyLimit: number;
   codes: string[];
 }

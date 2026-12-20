@@ -8,6 +8,8 @@ import { LIMITS } from "./validate";
 import { matchupsWithInfo } from "./pdfInfo";
 import { t, useLang } from "./i18n";
 
+const KIND_KEY = { hidden: "kind.hidden", reaction: "kind.reaction", action: "kind.action" } as const;
+
 interface Props {
   data: AppData;
   cards: Card[];
@@ -189,6 +191,11 @@ export function MatchupView({ data, cards, byId, update }: Props) {
                     <CardImg card={card} className="thumb" />
                     <div className="grow">
                       <b>{card.name}</b>
+                      {card.timing.map((k) => (
+                        <span key={k} className={"tag kind-" + k}>
+                          {t(KIND_KEY[k])}
+                        </span>
+                      ))}
                       <input
                         maxLength={LIMITS.hiddenNote}
                         placeholder={t("mu.notePh")}
@@ -214,8 +221,8 @@ export function MatchupView({ data, cards, byId, update }: Props) {
             <h3>{t("mu.candidates", { d: opp.domains.join("/") })}</h3>
             <CardPool
               cards={oppPool}
-              hiddenOnlyToggle
-              defaultHiddenOnly
+              kindFilter
+              defaultKinds={["hidden", "reaction", "action"]}
               onPick={(c) => toggleHidden(c)}
               primaryLabel={(c) => (mu.hidden.some((h) => h.cardId === c.oracleId) ? t("mu.unmark") : t("mu.mark"))}
               badge={(c) => (mu.hidden.some((h) => h.cardId === c.oracleId) ? "✔" : null)}

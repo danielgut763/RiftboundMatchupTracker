@@ -1,7 +1,7 @@
-import type { Card } from "./types";
+import type { Card, Timing } from "./types";
 
 const BULK_URL = "https://api.rifthunt.com/bulk/cards";
-const CACHE_KEY = "rmt.catalog.v2";
+const CACHE_KEY = "rmt.catalog.v3";
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 
 interface RawCard {
@@ -24,6 +24,20 @@ interface RawCard {
 
 const IMG_OK = /^https:\/\/(images\.rifthunt\.com|cmsassets\.rgpub\.io)\//;
 const safeImg = (u: string) => (typeof u === "string" && IMG_OK.test(u) ? u : "");
+
+const TIMING_ORDER: Timing[] = ["hidden", "reaction", "action"];
+
+function timingOf(text: string): Timing[] {
+  const body = text
+    .split("\n")
+    .filter((l) => !/\[Add\]/.test(l))
+    .join("\n");
+  const found = new Set<Timing>();
+  if (/^\[Hidden\]/.test(text)) found.add("hidden");
+  if (/\[Reaction\]/.test(body)) found.add("reaction");
+  if (/\[Action\]/.test(body)) found.add("action");
+  return TIMING_ORDER.filter((k) => found.has(k));
+}
 
 const slug = (name: string) =>
   name
@@ -70,6 +84,7 @@ function toCards(raw: RawCard[]): Card[] {
       img: safeImg(img),
       imgFallback: safeImg(c.imgUrl),
       isHiddenCard: /^\[Hidden\]/.test(text),
+      timing: timingOf(text),
       copyLimit: /only 1 card with this name/i.test(text)
         ? 1
         : /any number of cards named/i.test(text)
@@ -85,7 +100,7 @@ function readCache(): { fetched: number; cards: Card[] } | null {
     const raw = localStorage.getItem(CACHE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as { fetched: number; cards: Card[] };
-    if (!Array.isArray(parsed.cards)) return null;
+    if (!Array.isArray(parsed.cards) || parsed.cards.some((c) => !Array.isArray(c.timing))) return null;
     parsed.cards = parsed.cards.map((c) => ({ ...c, img: safeImg(c.img), imgFallback: safeImg(c.imgFallback) }));
     return parsed;
   } catch {

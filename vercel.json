@@ -6,7 +6,7 @@
       "headers": [
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://images.rifthunt.com https://cmsassets.rgpub.io; connect-src 'self' https://api.rifthunt.com https://images.rifthunt.com https://cmsassets.rgpub.io https://*.supabase.co; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
+          "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://images.rifthunt.com https://cmsassets.rgpub.io; connect-src 'self' https://api.rifthunt.com https://images.rifthunt.com https://cmsassets.rgpub.io https://mrarkckdxcyfumivpwpz.supabase.co; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
         },
         { "key": "X-Content-Type-Options", "value": "nosniff" },
         { "key": "X-Frame-Options", "value": "DENY" },

@@ -7,7 +7,7 @@ export const LIMITS = {
   notes: 10000,
   plan: 5000,
   hiddenNote: 300,
-  hidden: 60,
+  hidden: 100,
   perCard: 99,
   cardsPerSection: 150,
   score: 9999,

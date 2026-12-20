@@ -220,6 +220,16 @@ export async function exportDeckPdf(deck: Deck, data: AppData, byId: Map<string,
         doc.setFontSize(10);
         doc.setTextColor(...INK);
         doc.text(safe(card?.name ?? h.cardId), M + tw + 4, y + 5);
+        if (card && card.timing.length > 0) {
+          const nameW = doc.getTextWidth(safe(card.name));
+          doc.setFont("helvetica", "normal");
+          doc.setFontSize(8);
+          doc.setTextColor(...GOLD);
+          doc.text(card.timing.map((k) => `[${k[0].toUpperCase()}${k.slice(1)}]`).join(" "), M + tw + 4 + nameW + 3, y + 5);
+          doc.setFont("helvetica", "bold");
+          doc.setFontSize(10);
+          doc.setTextColor(...INK);
+        }
         if (card?.text) {
           doc.setFont("helvetica", "italic");
           doc.setFontSize(8);

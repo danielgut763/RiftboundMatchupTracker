@@ -98,3 +98,12 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .account-email { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .app header { flex-wrap: wrap; }
 .privacy { max-width: 1500px; margin: 24px auto; padding: 0 16px 24px; color: var(--muted); font-size: 12px; }
+
+.chips { display: flex; gap: 6px; align-items: center; }
+.chip { border-radius: 999px; padding: 4px 12px; font-size: 12px; font-weight: 600; opacity: .55; }
+.chip.on { opacity: 1; color: #111; }
+.kind-hidden.on { background: #8e4ec6; border-color: #8e4ec6; }
+.kind-reaction.on { background: #e5636b; border-color: #e5636b; }
+.kind-action.on { background: #e0922f; border-color: #e0922f; }
+.tag { display: inline-block; margin-left: 6px; padding: 0 7px; border-radius: 999px; font-size: 11px; font-weight: 700; color: #111; vertical-align: middle; }
+.tag.kind-hidden { background: #8e4ec6; } .tag.kind-reaction { background: #e5636b; } .tag.kind-action { background: #e0922f; }
