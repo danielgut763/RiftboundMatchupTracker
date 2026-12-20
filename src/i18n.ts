@@ -28,7 +28,6 @@ const pt = {
 
   "account.local": "Modo local",
   "account.google": "Entrar com Google",
-  "account.discord": "Entrar com Discord",
   "account.loading": "Carregando...",
   "account.saving": "Salvando...",
   "account.saved": "Salvo na nuvem",
@@ -184,7 +183,6 @@ const en: Record<Key, string> = {
 
   "account.local": "Local mode",
   "account.google": "Sign in with Google",
-  "account.discord": "Sign in with Discord",
   "account.loading": "Loading...",
   "account.saving": "Saving...",
   "account.saved": "Saved to cloud",

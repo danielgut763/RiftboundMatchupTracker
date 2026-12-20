@@ -26,4 +26,4 @@ function build() {
 
 export const supabase = build();
 
-export type OAuthProvider = "google" | "discord";
+export type OAuthProvider = "google";

@@ -113,3 +113,10 @@ begin
 end $$;
 revoke all on function public.delete_my_account() from public, anon;
 grant execute on function public.delete_my_account() to authenticated;
+
+-- Keep-alive: o plano gratuito pausa o projeto sem atividade. O cron diario (api/keepalive.ts)
+-- chama esta funcao, que so le o relogio do banco: nao toca em tabelas nem expoe dados.
+create or replace function public.keepalive() returns timestamptz
+language sql stable security invoker set search_path = '' as $$ select now() $$;
+revoke all on function public.keepalive() from public;
+grant execute on function public.keepalive() to anon, authenticated;

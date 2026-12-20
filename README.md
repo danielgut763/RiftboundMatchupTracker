@@ -4,7 +4,7 @@ Deck builder + matchups (placar, plano, anotações, possíveis cartas [Hidden])
 
 - Cartas e imagens: `https://api.rifthunt.com/bulk/cards` (sem chave, CORS liberado), cache de 24h no localStorage.
 - Sem login: dados no localStorage do navegador (modo local).
-- Com login (Google/Discord via Supabase): dados na nuvem, protegidos por RLS (cada usuário só acessa as próprias linhas).
+- Com login (somente Google, via Supabase): dados na nuvem, protegidos por RLS (cada usuário só acessa as próprias linhas).
 
 ## Rodar
 
@@ -20,11 +20,11 @@ Sem `.env.local` o app roda só em modo local.
 
 1. Crie um projeto em supabase.com.
 2. SQL Editor: rode `supabase/schema.sql` (tabelas, RLS, cotas, exclusão de conta).
-3. Authentication > Providers: ative **Google** e **Discord** (client ID/secret de cada console).
-   - Redirect URI nos consoles do Google/Discord: `https://SEU-PROJETO.supabase.co/auth/v1/callback`
+3. Authentication > Providers: ative **Google** (client ID/secret do Google Cloud Console).
+   - Authorized redirect URI no Google: `https://SEU-PROJETO.supabase.co/auth/v1/callback`
 4. Authentication > URL Configuration: Site URL = URL da Vercel; Redirect URLs = só a URL da Vercel e `http://localhost:5173`.
-5. Authentication > Providers > Email: desative (só OAuth). Desative também "Allow new users to sign up" se for restringir a convidados.
-6. Na Vercel, defina `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY`.
+5. Authentication > Providers: deixe **só o Google** ligado (desative Email, Discord e os demais). Desative também login anônimo e, se for restringir a convidados, "Allow new users to sign up".
+6. Na Vercel, defina `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` e `CRON_SECRET` (veja Keep-alive).
 
 A anon key é pública por design. Nunca use a `service_role` key no front nem em variáveis `VITE_*`.
 
@@ -41,6 +41,16 @@ vercel --prod
 
 Aba Matchups > "Exportar PDF": uma matchup por página, só as que têm informação (placar, plano, anotações ou Hidden).
 
+## Keep-alive (evita a pausa do Supabase)
+
+O plano gratuito pausa o projeto após ~7 dias sem atividade. Um Vercel Cron (`vercel.json`, todo dia às 09:00 UTC) chama `api/keepalive.ts`, que executa a função `public.keepalive()` (só devolve `now()`, sem tocar em tabelas).
+
+1. Rode de novo `supabase/schema.sql` (é idempotente) para criar a função `keepalive()`.
+2. Na Vercel, crie a variável `CRON_SECRET` com um valor aleatório longo (ex.: `openssl rand -hex 32`). A Vercel a envia como `Authorization: Bearer ...` e a rota recusa qualquer chamada sem ela.
+3. Faça o deploy em produção (crons só rodam em Production). Para testar: Vercel > Project > Settings > Cron Jobs > Run, ou veja os logs da função `/api/keepalive`.
+
+O plano Hobby permite 1 execução por dia (horário aproximado dentro da hora).
+
 ## Segurança
 
 Feito no código:
@@ -53,8 +63,8 @@ Feito no código:
 
 A configurar manualmente:
 - **CSP**: em `vercel.json`, troque `https://*.supabase.co` em `connect-src` pelo host exato do seu projeto (ex.: `https://abcd1234.supabase.co`).
-- **Supabase > Auth**: Redirect URLs só com a URL de produção e `http://localhost:5173`; desative Email/senha e login anônimo; confirme que só Google e Discord estão ativos; se for só para convidados, desative novos cadastros.
-- **Google/Discord**: Redirect URI apenas `https://SEU-PROJETO.supabase.co/auth/v1/callback`; Discord com escopos `identify email`.
+- **Supabase > Auth**: Redirect URLs só com a URL de produção e `http://localhost:5173`; desative Email/senha e login anônimo; confirme que só o Google está ativo; se for só para convidados, desative novos cadastros.
+- **Google**: Redirect URI apenas `https://SEU-PROJETO.supabase.co/auth/v1/callback`; escopos só `openid`, `email` e `profile`.
 - **Supabase > API**: não exponha o schema `auth`; mantenha "Enable RLS" ativo; considere ativar CAPTCHA/rate limits de Auth.
 - **Vercel**: variáveis `VITE_*` só com URL e anon key. Nunca a `service_role`.
 

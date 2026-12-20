@@ -29,7 +29,6 @@ export function AccountBar({ enabled, email, status, error, onSignIn, onSignOut,
       <>
         <span className="muted">{t("account.local")}</span>
         <button onClick={() => onSignIn("google")}>{t("account.google")}</button>
-        <button onClick={() => onSignIn("discord")}>{t("account.discord")}</button>
       </>
     );
   return (

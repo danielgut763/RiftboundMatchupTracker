@@ -115,10 +115,7 @@ export function useCloud() {
   const signIn = (provider: OAuthProvider) =>
     supabase?.auth.signInWithOAuth({
       provider,
-      options: {
-        redirectTo: window.location.origin,
-        scopes: provider === "discord" ? "identify email" : undefined,
-      },
+      options: { redirectTo: window.location.origin },
     });
 
   const signOut = async () => {
