@@ -8,3 +8,6 @@ dist
 
 .vercel
 .env*
+
+# graphify-axet
+.graphify/

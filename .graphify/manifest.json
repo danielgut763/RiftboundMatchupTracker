@@ -1,1 +1,110 @@
-{}
+{
+  "c:/Users/10155457/OneDrive - NTT DATA Business Solutions AG/Documentos/RiftboundMatchupTracker/api/keepalive.ts": {
+    "mtime": 1797787839839.8616,
+    "hash": "4e6a46d0562e2769fd5eec8c3298bdfd"
+  },
+  "c:/Users/10155457/OneDrive - NTT DATA Business Solutions AG/Documentos/RiftboundMatchupTracker/src/AccountBar.tsx": {
+    "mtime": 1797787839818.701,
+    "hash": "b086997968b55853633034e6add4bc44"
+  },
+  "c:/Users/10155457/OneDrive - NTT DATA Business Solutions AG/Documentos/RiftboundMatchupTracker/src/App.tsx": {
+    "mtime": 1797787206016.6577,
+    "hash": "2e035239ae2997e38676a2d605fc8053"
+  },
+  "c:/Users/10155457/OneDrive - NTT DATA Business Solutions AG/Documentos/RiftboundMatchupTracker/src/CardImg.tsx": {
+    "mtime": 1797783786855.0376,
+    "hash": "eefe5e5f357aebaf0b4ef1c003bcfadb"
+  },
+  "c:/Users/10155457/OneDrive - NTT DATA Business Solutions AG/Documentos/RiftboundMatchupTracker/src/CardPool.tsx": {
+    "mtime": 1797790283727.4365,
+    "hash": "60dd1b478696e06c201d60f8a4cac1ae"
+  },
+  "c:/Users/10155457/OneDrive - NTT DATA Business Solutions AG/Documentos/RiftboundMatchupTracker/src/DeckBuilder.tsx": {
+    "mtime": 1797787206007.765,
+    "hash": "8d4774d4c3ed300ce254233a7538b305"
+  },
+  "c:/Users/10155457/OneDrive - NTT DATA Business Solutions AG/Documentos/RiftboundMatchupTracker/src/ImportDialog.tsx": {
+    "mtime": 1797787206013.4233,
+    "hash": "483e1c35650ff82460eca154faecbe61"
+  },
+  "c:/Users/10155457/OneDrive - NTT DATA Business Solutions AG/Documentos/RiftboundMatchupTracker/src/MatchupView.tsx": {
+    "mtime": 1797790283729.0227,
+    "hash": "c51de2e66a76903fc79c7732c8266aa1"
+  },
+  "c:/Users/10155457/OneDrive - NTT DATA Business Solutions AG/Documentos/RiftboundMatchupTracker/src/catalog.ts": {
+    "mtime": 1797790311490.3618,
+    "hash": "d76a8efb14531715d93bad360b62b686"
+  },
+  "c:/Users/10155457/OneDrive - NTT DATA Business Solutions AG/Documentos/RiftboundMatchupTracker/src/cloud.ts": {
+    "mtime": 1797787275456.407,
+    "hash": "b650396883ba78eeb1be1dc7d9122f79"
+  },
+  "c:/Users/10155457/OneDrive - NTT DATA Business Solutions AG/Documentos/RiftboundMatchupTracker/src/i18n.ts": {
+    "mtime": 1797790283729.5571,
+    "hash": "67cbac396e5316911a1171e248d85211"
+  },
+  "c:/Users/10155457/OneDrive - NTT DATA Business Solutions AG/Documentos/RiftboundMatchupTracker/src/importDeck.ts": {
+    "mtime": 1797787163974.0095,
+    "hash": "b088e5874e6a0e48905936df3a8efdc0"
+  },
+  "c:/Users/10155457/OneDrive - NTT DATA Business Solutions AG/Documentos/RiftboundMatchupTracker/src/main.tsx": {
+    "mtime": 1797782600819.5825,
+    "hash": "43a9be975bb92bdfe2d5247386679ebd"
+  },
+  "c:/Users/10155457/OneDrive - NTT DATA Business Solutions AG/Documentos/RiftboundMatchupTracker/src/pdf.ts": {
+    "mtime": 1797790283731.9995,
+    "hash": "54bde08c903b5cf772187f92adfa36e9"
+  },
+  "c:/Users/10155457/OneDrive - NTT DATA Business Solutions AG/Documentos/RiftboundMatchupTracker/src/pdfInfo.ts": {
+    "mtime": 1797784646067.8013,
+    "hash": "d213345d66b4915c58d60b223a85ddec"
+  },
+  "c:/Users/10155457/OneDrive - NTT DATA Business Solutions AG/Documentos/RiftboundMatchupTracker/src/rules.ts": {
+    "mtime": 1797787163972.5022,
+    "hash": "857e6d08fba868d955d132e378668a68"
+  },
+  "c:/Users/10155457/OneDrive - NTT DATA Business Solutions AG/Documentos/RiftboundMatchupTracker/src/store.ts": {
+    "mtime": 1797784399594.2805,
+    "hash": "9e2fb432af0c3340dbb37278ded30ffb"
+  },
+  "c:/Users/10155457/OneDrive - NTT DATA Business Solutions AG/Documentos/RiftboundMatchupTracker/src/supabase.ts": {
+    "mtime": 1797787839816.7998,
+    "hash": "753f100cdcd126991ce3c7ae31a287b3"
+  },
+  "c:/Users/10155457/OneDrive - NTT DATA Business Solutions AG/Documentos/RiftboundMatchupTracker/src/types.ts": {
+    "mtime": 1797790283722.9646,
+    "hash": "ebe047a243774bec2de771adc95eb10b"
+  },
+  "c:/Users/10155457/OneDrive - NTT DATA Business Solutions AG/Documentos/RiftboundMatchupTracker/src/useCloud.ts": {
+    "mtime": 1797787839821.1836,
+    "hash": "cee4b18fcc05430deb1ab67a94a7b97b"
+  },
+  "c:/Users/10155457/OneDrive - NTT DATA Business Solutions AG/Documentos/RiftboundMatchupTracker/src/validate.ts": {
+    "mtime": 1797790283725.8125,
+    "hash": "6b5109e6d36dd3339d8c72b402125b36"
+  },
+  "c:/Users/10155457/OneDrive - NTT DATA Business Solutions AG/Documentos/RiftboundMatchupTracker/src/vite-env.d.ts": {
+    "mtime": 1797784465574.9768,
+    "hash": "0352474ba2918efe13895edbc3780d94"
+  },
+  "c:/Users/10155457/OneDrive - NTT DATA Business Solutions AG/Documentos/RiftboundMatchupTracker/supabase/schema.sql": {
+    "mtime": 1797787839827.0977,
+    "hash": "3166a17cfc7ef14d1dbab5db7e907c51"
+  },
+  "c:/Users/10155457/OneDrive - NTT DATA Business Solutions AG/Documentos/RiftboundMatchupTracker/tmp/ka/h.mjs": {
+    "mtime": 1797787865352.3345,
+    "hash": "cdf55a90b6fdee8182240a50c00b85b1"
+  },
+  "c:/Users/10155457/OneDrive - NTT DATA Business Solutions AG/Documentos/RiftboundMatchupTracker/tmp/ka/h.ts": {
+    "mtime": 1797787863775.155,
+    "hash": "1a8efac53b8589c07355fd95fa108e09"
+  },
+  "c:/Users/10155457/OneDrive - NTT DATA Business Solutions AG/Documentos/RiftboundMatchupTracker/tmp/ka/s.mjs": {
+    "mtime": 1797787865535.8137,
+    "hash": "2dd4aeb422c6ac9c9f572e261337d13e"
+  },
+  "c:/Users/10155457/OneDrive - NTT DATA Business Solutions AG/Documentos/RiftboundMatchupTracker/vite.config.ts": {
+    "mtime": 1797782479934.0852,
+    "hash": "2dc51eadd3ccf3ed74f72d3e85c05442"
+  }
+}
