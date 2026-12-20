@@ -1,0 +1,228 @@
+import { useMemo, useState } from "react";
+import type { AppData, Card, Matchup } from "./types";
+import { isLegalFor } from "./catalog";
+import { emptyMatchup, matchupKey } from "./store";
+import { CardImg, DomainDots } from "./CardImg";
+import { CardPool } from "./CardPool";
+import { LIMITS } from "./validate";
+import { matchupsWithInfo } from "./pdfInfo";
+import { t, useLang } from "./i18n";
+
+interface Props {
+  data: AppData;
+  cards: Card[];
+  byId: Map<string, Card>;
+  update: (fn: (d: AppData) => AppData) => void;
+}
+
+export function MatchupView({ data, cards, byId, update }: Props) {
+  useLang();
+  const deck = data.decks.find((d) => d.id === data.selectedDeckId) ?? null;
+  const myLegend = deck?.legendId ? byId.get(deck.legendId) ?? null : null;
+  const opp = data.selectedOppId ? byId.get(data.selectedOppId) ?? null : null;
+  const [oppFilter, setOppFilter] = useState("");
+  const [showPicker, setShowPicker] = useState(false);
+  const [exporting, setExporting] = useState(false);
+
+  const legends = useMemo(
+    () =>
+      cards
+        .filter((c) => c.type === "Legend")
+        .filter((c) => !oppFilter || c.name.toLowerCase().includes(oppFilter.toLowerCase()))
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    [cards, oppFilter],
+  );
+  const oppPool = useMemo(
+    () => cards.filter((c) => c.type !== "Legend" && c.type !== "Rune" && isLegalFor(c, opp)),
+    [cards, opp],
+  );
+
+  const key = deck && opp ? matchupKey(deck.id, opp.oracleId) : null;
+  const mu: Matchup = (key && data.matchups[key]) || emptyMatchup();
+
+  const setMu = (fn: (m: Matchup) => Matchup) => {
+    if (!key) return;
+    update((s) => ({ ...s, matchups: { ...s.matchups, [key]: fn(s.matchups[key] ?? emptyMatchup()) } }));
+  };
+
+  const toggleHidden = (card: Card) =>
+    setMu((m) =>
+      m.hidden.some((h) => h.cardId === card.oracleId)
+        ? { ...m, hidden: m.hidden.filter((h) => h.cardId !== card.oracleId) }
+        : { ...m, hidden: [...m.hidden, { cardId: card.oracleId, note: "" }] },
+    );
+
+  const played = useMemo(() => {
+    if (!deck) return new Map<string, number>();
+    const m = new Map<string, number>();
+    for (const [k, v] of Object.entries(data.matchups)) {
+      if (!k.startsWith(deck.id + "|")) continue;
+      m.set(k.split("|")[1], v.wins + v.losses);
+    }
+    return m;
+  }, [data.matchups, deck]);
+
+  const pdfCount = deck ? matchupsWithInfo(data, deck.id).length : 0;
+  const exportPdf = async () => {
+    if (!deck || exporting) return;
+    setExporting(true);
+    try {
+      const { exportDeckPdf } = await import("./pdf");
+      const n = await exportDeckPdf(deck, data, byId);
+      if (n === 0) alert(t("mu.pdfNone"));
+    } catch {
+      alert(t("mu.pdfFail"));
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  if (!deck || !myLegend) {
+    return <p className="muted">{t("mu.empty")}</p>;
+  }
+
+  return (
+    <div className="layout">
+      <div className="toolbar">
+        <label>
+          {t("mu.myDeck")}&nbsp;
+          <select value={deck.id} onChange={(e) => update((s) => ({ ...s, selectedDeckId: e.target.value, selectedOppId: null }))}>
+            {data.decks.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <span className="muted">
+          {myLegend.name} <DomainDots domains={myLegend.domains} />
+        </span>
+        <div className="spacer" />
+        <button disabled={pdfCount === 0 || exporting} onClick={exportPdf} title={t("mu.pdfTitle")}>
+          {exporting ? t("mu.pdfBusy") : t("mu.pdf", { n: pdfCount })}
+        </button>
+      </div>
+
+      <section>
+        <h2>
+          {t("mu.opponent")}{" "}
+          {opp && (
+            <button onClick={() => setShowPicker((v) => !v)}>{showPicker ? t("mu.close") : t("mu.change")}</button>
+          )}
+        </h2>
+        {(!opp || showPicker) && (
+          <>
+            <input placeholder={t("mu.filter")} value={oppFilter} onChange={(e) => setOppFilter(e.target.value)} />
+            <div className="grid legends">
+              {legends.map((c) => (
+                <button
+                  key={c.oracleId}
+                  className={"tile" + (opp?.oracleId === c.oracleId ? " active" : "")}
+                  onClick={() => {
+                    update((s) => ({ ...s, selectedOppId: c.oracleId }));
+                    setShowPicker(false);
+                  }}
+                  title={c.name}
+                >
+                  <CardImg card={c} />
+                  {played.has(c.oracleId) && <span className="badge">{t("mu.games", { n: played.get(c.oracleId) ?? 0 })}</span>}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+      </section>
+
+      {opp && (
+        <div className="matchup">
+          <section className="vs">
+            <CardImg card={myLegend} className="legend-img" />
+            <span className="vs-label">VS</span>
+            <CardImg card={opp} className="legend-img" />
+          </section>
+
+          <section className="notes">
+            <div className="score">
+              <b>{t("mu.score")}</b>
+              <button onClick={() => setMu((m) => ({ ...m, wins: Math.max(0, m.wins - 1) }))}>-</button>
+              <span className="good">{mu.wins}{t("mu.win")}</span>
+              <button onClick={() => setMu((m) => ({ ...m, wins: m.wins + 1 }))}>+</button>
+              <span className="sep">/</span>
+              <button onClick={() => setMu((m) => ({ ...m, losses: Math.max(0, m.losses - 1) }))}>-</button>
+              <span className="bad">{mu.losses}{t("mu.loss")}</span>
+              <button onClick={() => setMu((m) => ({ ...m, losses: m.losses + 1 }))}>+</button>
+              {mu.wins + mu.losses > 0 && (
+                <span className="muted"> ({Math.round((mu.wins / (mu.wins + mu.losses)) * 100)}%)</span>
+              )}
+            </div>
+            <label>
+              {t("mu.plan")}
+              <textarea
+                maxLength={LIMITS.plan}
+                rows={4}
+                value={mu.plan}
+                placeholder={t("mu.planPh")}
+                onChange={(e) => setMu((m) => ({ ...m, plan: e.target.value }))}
+              />
+            </label>
+            <label>
+              {t("mu.notes")}
+              <textarea
+                maxLength={LIMITS.notes}
+                rows={8}
+                value={mu.notes}
+                placeholder={t("mu.notesPh")}
+                onChange={(e) => setMu((m) => ({ ...m, notes: e.target.value }))}
+              />
+            </label>
+          </section>
+
+          <section className="hidden-col">
+            <h3>{t("mu.hidden", { n: mu.hidden.length })}</h3>
+            <div className="hidden-list">
+              {mu.hidden.length === 0 && <p className="muted">{t("mu.hiddenEmpty")}</p>}
+              {mu.hidden.map((h) => {
+                const card = byId.get(h.cardId);
+                if (!card) return null;
+                return (
+                  <div key={h.cardId} className="hidden-item">
+                    <CardImg card={card} className="thumb" />
+                    <div className="grow">
+                      <b>{card.name}</b>
+                      <input
+                        maxLength={LIMITS.hiddenNote}
+                        placeholder={t("mu.notePh")}
+                        value={h.note}
+                        onChange={(e) =>
+                          setMu((m) => ({
+                            ...m,
+                            hidden: m.hidden.map((x) => (x.cardId === h.cardId ? { ...x, note: e.target.value } : x)),
+                          }))
+                        }
+                      />
+                    </div>
+                    <button className="danger" onClick={() => toggleHidden(card)}>
+                      x
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+
+          <section className="candidates">
+            <h3>{t("mu.candidates", { d: opp.domains.join("/") })}</h3>
+            <CardPool
+              cards={oppPool}
+              hiddenOnlyToggle
+              defaultHiddenOnly
+              onPick={(c) => toggleHidden(c)}
+              primaryLabel={(c) => (mu.hidden.some((h) => h.cardId === c.oracleId) ? t("mu.unmark") : t("mu.mark"))}
+              badge={(c) => (mu.hidden.some((h) => h.cardId === c.oracleId) ? "✔" : null)}
+            />
+          </section>
+        </div>
+      )}
+    </div>
+  );
+}
