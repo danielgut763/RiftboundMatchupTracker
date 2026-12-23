@@ -1,4 +1,4 @@
-import type { AppData, CardCounts, Deck, HiddenEntry, Matchup } from "./types";
+import type { AppData, CardCounts, Deck, HiddenEntry, Matchup, SideEntry } from "./types";
 
 export const LIMITS = {
   decks: 50,
@@ -8,6 +8,8 @@ export const LIMITS = {
   plan: 5000,
   hiddenNote: 300,
   hidden: 100,
+  sideNote: 300,
+  sideEntries: 100,
   perCard: 99,
   cardsPerSection: 150,
   score: 9999,
@@ -65,24 +67,45 @@ export function cleanDeck(raw: unknown, keepId = true): Deck | null {
   };
 }
 
+function cleanSideEntries(raw: unknown): SideEntry[] {
+  const out: SideEntry[] = [];
+  if (!Array.isArray(raw)) return out;
+  const seen = new Set<string>();
+  for (const item of raw) {
+    if (!isObj(item) || !isCardId(item.cardId) || seen.has(item.cardId)) continue;
+    const qty = cleanInt(item.qty, LIMITS.perCard);
+    if (qty <= 0) continue;
+    seen.add(item.cardId);
+    out.push({ cardId: item.cardId, qty, note: cleanText(item.note, LIMITS.sideNote) });
+    if (out.length >= LIMITS.sideEntries) break;
+  }
+  return out;
+}
+
+function cleanCardNotes(raw: unknown): HiddenEntry[] {
+  const out: HiddenEntry[] = [];
+  if (!Array.isArray(raw)) return out;
+  const seen = new Set<string>();
+  for (const h of raw) {
+    if (!isObj(h) || !isCardId(h.cardId) || seen.has(h.cardId)) continue;
+    seen.add(h.cardId);
+    out.push({ cardId: h.cardId, note: cleanText(h.note, LIMITS.hiddenNote) });
+    if (out.length >= LIMITS.hidden) break;
+  }
+  return out;
+}
+
 export function cleanMatchup(raw: unknown): Matchup | null {
   if (!isObj(raw)) return null;
-  const seen = new Set<string>();
-  const hidden: HiddenEntry[] = [];
-  if (Array.isArray(raw.hidden)) {
-    for (const h of raw.hidden) {
-      if (!isObj(h) || !isCardId(h.cardId) || seen.has(h.cardId)) continue;
-      seen.add(h.cardId);
-      hidden.push({ cardId: h.cardId, note: cleanText(h.note, LIMITS.hiddenNote) });
-      if (hidden.length >= LIMITS.hidden) break;
-    }
-  }
   return {
     notes: cleanText(raw.notes, LIMITS.notes),
     plan: cleanText(raw.plan, LIMITS.plan),
     wins: cleanInt(raw.wins, LIMITS.score),
     losses: cleanInt(raw.losses, LIMITS.score),
-    hidden,
+    hidden: cleanCardNotes(raw.hidden),
+    combatTricks: cleanCardNotes(raw.combatTricks),
+    sideIn: cleanSideEntries(raw.sideIn),
+    sideOut: cleanSideEntries(raw.sideOut),
   };
 }
 

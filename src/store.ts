@@ -43,7 +43,16 @@ export const newDeck = (name: string): Deck => ({
   updatedAt: Date.now(),
 });
 
-export const emptyMatchup = (): Matchup => ({ notes: "", plan: "", wins: 0, losses: 0, hidden: [] });
+export const emptyMatchup = (): Matchup => ({
+  notes: "",
+  plan: "",
+  wins: 0,
+  losses: 0,
+  hidden: [],
+  combatTricks: [],
+  sideIn: [],
+  sideOut: [],
+});
 
 export const matchupKey = (deckId: string, oppId: string) => `${deckId}|${oppId}`;
 

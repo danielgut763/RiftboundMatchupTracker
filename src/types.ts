@@ -42,12 +42,21 @@ export interface HiddenEntry {
   note: string;
 }
 
+export interface SideEntry {
+  cardId: string;
+  qty: number;
+  note: string;
+}
+
 export interface Matchup {
   notes: string;
   plan: string;
   wins: number;
   losses: number;
   hidden: HiddenEntry[];
+  combatTricks: HiddenEntry[];
+  sideIn: SideEntry[];
+  sideOut: SideEntry[];
 }
 
 export interface AppData {

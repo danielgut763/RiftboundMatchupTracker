@@ -1,13 +1,19 @@
 import { jsPDF } from "jspdf";
-import type { AppData, Card, Deck } from "./types";
+import type { AppData, Card, Deck, HiddenEntry, SideEntry } from "./types";
 import { previewUrl } from "./catalog";
 import { matchupsWithInfo } from "./pdfInfo";
 import { t } from "./i18n";
 
 const PAGE_W = 210;
 const PAGE_H = 297;
-const M = 14;
+const M = 8;
 const CONTENT_W = PAGE_W - M * 2;
+const COL_GAP = 5;
+const COL_W = (CONTENT_W - COL_GAP) / 2;
+const HEADER_H = 20;
+const BODY_TOP = 24;
+const MAX_Y = PAGE_H - 9;
+
 const INK: [number, number, number] = [30, 36, 50];
 const GOLD: [number, number, number] = [160, 125, 50];
 const MUTED: [number, number, number] = [110, 118, 135];
@@ -73,12 +79,13 @@ export async function exportDeckPdf(deck: Deck, data: AppData, byId: Map<string,
   if (entries.length === 0) return 0;
 
   const myLegend = deck.legendId ? byId.get(deck.legendId) ?? null : null;
-  const myImg = myLegend ? await loadCardImage(myLegend) : null;
   const imgCache = new Map<string, string | null>();
-  const getImg = async (card: Card) => {
+  const ensureImg = async (card: Card | undefined | null) => {
+    if (!card) return null;
     if (!imgCache.has(card.oracleId)) imgCache.set(card.oracleId, await loadCardImage(card));
     return imgCache.get(card.oracleId) ?? null;
   };
+  const myImg = await ensureImg(myLegend);
 
   const doc = new jsPDF({ unit: "mm", format: "a4", compress: true });
   doc.setProperties({ title: safe(`${deck.name} - ${t("nav.matchups")}`), creator: "Riftbound Matchup Tracker" });
@@ -88,177 +95,330 @@ export async function exportDeckPdf(deck: Deck, data: AppData, byId: Map<string,
     const [oppId, mu] = entries[i];
     const opp = byId.get(oppId);
     if (i > 0) doc.addPage();
-    let y = 0;
-    let pageNo = 1;
 
-    const drawHeader = (cont: boolean) => {
-      doc.setFillColor(...HEADER);
-      doc.rect(0, 0, PAGE_W, 22, "F");
-      doc.setFillColor(...GOLD);
-      doc.rect(0, 22, PAGE_W, 1.2, "F");
-      doc.setTextColor(255, 255, 255);
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(14);
-      doc.text(safe(deck.name), M, 10, { maxWidth: CONTENT_W - 40 });
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(9);
-      doc.setTextColor(200, 205, 215);
-      doc.text(safe(`${myLegend?.name ?? ""}${cont ? `  (${t("pdf.cont")})` : ""}`), M, 16.5, { maxWidth: CONTENT_W - 40 });
-      doc.text(t("pdf.matchup", { i: i + 1, n: entries.length }), PAGE_W - M, 10, { align: "right" });
-      doc.text(today, PAGE_W - M, 16.5, { align: "right" });
-      y = 30;
-    };
-    const newPage = () => {
-      doc.addPage();
-      pageNo++;
-      drawHeader(true);
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(11);
-      doc.setTextColor(...INK);
-      doc.text(safe(t("pdf.vs", { name: opp?.name ?? oppId })), M, y);
-      y += 8;
-    };
-    const ensure = (h: number) => {
-      if (y + h > PAGE_H - 16) newPage();
-    };
-    const sectionTitle = (t: string) => {
-      ensure(14);
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(11);
-      doc.setTextColor(...GOLD);
-      doc.text(t.toUpperCase(), M, y);
-      doc.setDrawColor(...GOLD);
-      doc.setLineWidth(0.3);
-      doc.line(M, y + 1.8, PAGE_W - M, y + 1.8);
-      y += 7;
-    };
-    const paragraph = (text: string, size = 10) => {
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(size);
-      doc.setTextColor(...INK);
-      const lh = size * 0.42;
-      const lines = doc.splitTextToSize(safe(text.trim()), CONTENT_W) as string[];
-      for (const line of lines) {
-        ensure(lh + 1);
-        doc.text(line, M, y);
-        y += lh;
-      }
-      y += 4;
-    };
+    // Preload all card images for this matchup so layout/auto-scaling can run synchronously
+    const oppImg = await ensureImg(opp);
+    const idsToLoad = new Set<string>();
+    mu.sideOut.forEach((e) => idsToLoad.add(e.cardId));
+    mu.sideIn.forEach((e) => idsToLoad.add(e.cardId));
+    mu.hidden.forEach((e) => idsToLoad.add(e.cardId));
+    mu.combatTricks.forEach((e) => idsToLoad.add(e.cardId));
+    await Promise.all([...idsToLoad].map((id) => ensureImg(byId.get(id))));
 
-    drawHeader(false);
+    // Compact header combining Deck, VS, Opponent, and Score in 20.8mm
+    doc.setFillColor(...HEADER);
+    doc.rect(0, 0, PAGE_W, HEADER_H, "F");
+    doc.setFillColor(...GOLD);
+    doc.rect(0, HEADER_H, PAGE_W, 0.8, "F");
 
-    // VS block
-    const imgW = 36;
-    const imgH = (imgW * 1039) / 744;
-    const oppImg = opp ? await getImg(opp) : null;
-    const total = mu.wins + mu.losses;
-    const cx = PAGE_W / 2;
-    const leftX = cx - 14 - imgW;
-    const rightX = cx + 14;
-    doc.setFillColor(...PANEL);
-    doc.roundedRect(M, y - 2, CONTENT_W, imgH + 12, 3, 3, "F");
-    if (myImg) doc.addImage(myImg, "JPEG", leftX, y + 2, imgW, imgH);
-    if (oppImg) doc.addImage(oppImg, "JPEG", rightX, y + 2, imgW, imgH);
+    const hCardW = 11.5;
+    const hCardH = (hCardW * 1039) / 744;
+    if (myImg) doc.addImage(myImg, "JPEG", M, 2, hCardW, hCardH);
+    doc.setTextColor(255, 255, 255);
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(20);
+    doc.setFontSize(10.5);
+    doc.text(safe(deck.name), M + hCardW + 2.5, 8.2, { maxWidth: 60 });
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(7.5);
+    doc.setTextColor(200, 205, 215);
+    doc.text(safe(myLegend?.name ?? ""), M + hCardW + 2.5, 13.6, { maxWidth: 60 });
+
+    const vsX = 87;
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(10);
     doc.setTextColor(...GOLD);
-    doc.text("VS", cx, y + 2 + imgH / 2 + 2, { align: "center" });
-    doc.setFontSize(9);
-    doc.setTextColor(...INK);
-    doc.text(safe(myLegend?.name ?? ""), leftX + imgW / 2, y + imgH + 7, { align: "center", maxWidth: 50 });
-    doc.text(safe(opp?.name ?? oppId), rightX + imgW / 2, y + imgH + 7, { align: "center", maxWidth: 50 });
-    y += imgH + 18;
+    doc.text("VS", vsX, 11.4, { align: "center" });
 
-    // Score
-    if (total > 0) {
+    const oppCardX = 94;
+    if (oppImg) doc.addImage(oppImg, "JPEG", oppCardX, 2, hCardW, hCardH);
+    doc.setTextColor(255, 255, 255);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(10.5);
+    doc.text(safe(opp?.name ?? oppId), oppCardX + hCardW + 2.5, 8.2, { maxWidth: 54 });
+    if (opp?.domains.length) {
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(7.5);
+      doc.setTextColor(200, 205, 215);
+      doc.text(safe(opp.domains.join(" / ")), oppCardX + hCardW + 2.5, 13.6, { maxWidth: 54 });
+    }
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(7);
+    doc.setTextColor(200, 205, 215);
+    doc.text(safe(`${t("pdf.matchup", { i: i + 1, n: entries.length })}  |  ${today}`), PAGE_W - M, 6.8, { align: "right" });
+
+    const games = mu.wins + mu.losses;
+    if (games > 0) {
+      const pct = Math.round((mu.wins / games) * 100);
+      const wStr = `${mu.wins}${t("mu.win")}`;
+      const lStr = `${mu.losses}${t("mu.loss")}`;
+      const pctStr = ` (${pct}%)`;
       doc.setFont("helvetica", "bold");
-      doc.setFontSize(12);
-      doc.setTextColor(...GOOD);
-      const w = `${mu.wins}${t("mu.win")}`;
-      doc.text(w, M, y);
-      const wW = doc.getTextWidth(w + "  ");
+      doc.setFontSize(8.5);
+      const pctW = doc.getTextWidth(pctStr);
+      const lW = doc.getTextWidth(lStr);
+      const sepW = doc.getTextWidth(" / ");
+      const rightEdge = PAGE_W - M;
+      doc.setTextColor(200, 205, 215);
+      doc.text(pctStr, rightEdge, 13.2, { align: "right" });
       doc.setTextColor(...BAD);
-      const l = `${mu.losses}${t("mu.loss")}`;
-      doc.text(l, M + wW, y);
-      doc.setTextColor(...MUTED);
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(10);
-      doc.text(t("pdf.winrate", { p: Math.round((mu.wins / total) * 100), n: total }), M + wW + doc.getTextWidth(l + "  "), y);
-      y += 4;
+      doc.text(lStr, rightEdge - pctW, 13.2, { align: "right" });
+      doc.setTextColor(150, 158, 172);
+      doc.text(" / ", rightEdge - pctW - lW, 13.2, { align: "right" });
+      doc.setTextColor(...GOOD);
+      doc.text(wStr, rightEdge - pctW - lW - sepW, 13.2, { align: "right" });
+
+      const barW = 32;
+      const barX = rightEdge - barW;
       doc.setFillColor(...BAD);
-      doc.rect(M, y, CONTENT_W, 2.2, "F");
+      doc.rect(barX, 15.2, barW, 1.6, "F");
       doc.setFillColor(...GOOD);
-      doc.rect(M, y, (CONTENT_W * mu.wins) / total, 2.2, "F");
-      y += 9;
+      doc.rect(barX, 15.2, (barW * mu.wins) / games, 1.6, "F");
     }
 
-    if (mu.plan.trim()) {
-      sectionTitle(t("pdf.plan"));
-      paragraph(mu.plan);
-    }
-    if (mu.notes.trim()) {
-      sectionTitle(t("pdf.notes"));
-      paragraph(mu.notes);
-    }
+    // Measure & draw body with dynamic scaling so every matchup fits on 1 A4 page
+    const renderBody = (s: number, dryRun: boolean): number => {
+      let y = BODY_TOP;
+      const titleFs = 8 * s;
+      const bodyFs = 7.5 * s;
+      const bodyLh = 3.15 * s;
+      const noteFs = 6.7 * s;
+      const noteLh = 2.75 * s;
+      const rulesFs = 6.1 * s;
+      const rulesLh = 2.5 * s;
 
-    if (mu.hidden.length > 0) {
-      sectionTitle(t("pdf.hidden", { n: mu.hidden.length }));
-      const tw = 22;
-      const th = (tw * 1039) / 744;
-      for (const h of mu.hidden) {
-        const card = byId.get(h.cardId);
-        const rowH = Math.max(th, 14) + 3;
-        ensure(rowH);
-        const img = card ? await getImg(card) : null;
-        if (img) doc.addImage(img, "JPEG", M, y, tw, th);
-        else {
-          doc.setFillColor(...PANEL);
-          doc.rect(M, y, tw, th, "F");
-        }
-        doc.setFont("helvetica", "bold");
-        doc.setFontSize(10);
-        doc.setTextColor(...INK);
-        doc.text(safe(card?.name ?? h.cardId), M + tw + 4, y + 5);
-        if (card && card.timing.length > 0) {
-          const nameW = doc.getTextWidth(safe(card.name));
-          doc.setFont("helvetica", "normal");
-          doc.setFontSize(8);
-          doc.setTextColor(...GOLD);
-          doc.text(card.timing.map((k) => `[${k[0].toUpperCase()}${k.slice(1)}]`).join(" "), M + tw + 4 + nameW + 3, y + 5);
+      const drawSectionTitle = (title: string, x: number, w: number, atY: number): number => {
+        if (!dryRun && atY + 4 * s <= MAX_Y) {
           doc.setFont("helvetica", "bold");
-          doc.setFontSize(10);
-          doc.setTextColor(...INK);
+          doc.setFontSize(titleFs);
+          doc.setTextColor(...GOLD);
+          doc.text(safe(title.toUpperCase()), x, atY);
+          doc.setDrawColor(...GOLD);
+          doc.setLineWidth(0.25);
+          doc.line(x, atY + 1.1 * s, x + w, atY + 1.1 * s);
         }
-        if (card?.text) {
-          doc.setFont("helvetica", "italic");
-          doc.setFontSize(8);
-          doc.setTextColor(...MUTED);
-          const rules = (doc.splitTextToSize(safe(card.text.replace(/:rb_[a-z0-9_]+:/g, "").replace(/\s+/g, " ")), CONTENT_W - tw - 4) as string[]).slice(0, 3);
-          doc.text(rules, M + tw + 4, y + 10);
-        }
-        if (h.note.trim()) {
-          doc.setFont("helvetica", "normal");
-          doc.setFontSize(9);
-          doc.setTextColor(...INK);
-          const note = (doc.splitTextToSize(safe(t("pdf.note", { s: h.note })), CONTENT_W - tw - 4) as string[]).slice(0, 4);
-          doc.text(note, M + tw + 4, y + th - 6);
-        }
-        y += rowH;
-      }
-    }
+        return atY + 4.3 * s;
+      };
 
-    // footer on each page of this matchup
-    const last = doc.getNumberOfPages();
-    for (let p = last - pageNo + 1; p <= last; p++) {
-      doc.setPage(p);
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(8);
-      doc.setTextColor(...MUTED);
-      doc.text("Riftbound Matchup Tracker", M, PAGE_H - 8);
-      doc.text(t("pdf.page", { n: p }), PAGE_W - M, PAGE_H - 8, { align: "right" });
+      const drawTextBlock = (title: string, text: string, x: number, w: number, startY: number): number => {
+        let cy = drawSectionTitle(title, x, w, startY);
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(bodyFs);
+        const lines = doc.splitTextToSize(safe(text.trim()), w) as string[];
+        if (!dryRun) doc.setTextColor(...INK);
+        for (const line of lines) {
+          if (!dryRun && cy <= MAX_Y) doc.text(line, x, cy);
+          cy += bodyLh;
+        }
+        return cy;
+      };
+
+      // 1. Plan & Notes (side-by-side when both exist)
+      const hasPlan = mu.plan.trim().length > 0;
+      const hasNotes = mu.notes.trim().length > 0;
+      if (hasPlan && hasNotes) {
+        const y1 = drawTextBlock(t("pdf.plan"), mu.plan, M, COL_W, y);
+        const y2 = drawTextBlock(t("pdf.notes"), mu.notes, M + COL_W + COL_GAP, COL_W, y);
+        y = Math.max(y1, y2) + 2.5 * s;
+      } else if (hasPlan) {
+        y = drawTextBlock(t("pdf.plan"), mu.plan, M, CONTENT_W, y) + 2.5 * s;
+      } else if (hasNotes) {
+        y = drawTextBlock(t("pdf.notes"), mu.notes, M, CONTENT_W, y) + 2.5 * s;
+      }
+
+      // 2. Sideboard (Out | In)
+      if (mu.sideOut.length > 0 || mu.sideIn.length > 0) {
+        const totalOut = mu.sideOut.reduce((a, e) => a + e.qty, 0);
+        const totalIn = mu.sideIn.reduce((a, e) => a + e.qty, 0);
+        y = drawSectionTitle(t("pdf.sideboard", { out: totalOut, in: totalIn }), M, CONTENT_W, y);
+
+        if (!dryRun && y <= MAX_Y) {
+          doc.setFont("helvetica", "bold");
+          doc.setFontSize(7.5 * s);
+          doc.setTextColor(...BAD);
+          doc.text(safe(`${t("pdf.sideOut")} (-${totalOut})`), M, y);
+          doc.setTextColor(...GOOD);
+          doc.text(safe(`${t("pdf.sideIn")} (+${totalIn})`), M + COL_W + COL_GAP, y);
+        }
+        y += 3.2 * s;
+
+        const tw = 8.2 * s;
+        const th = (tw * 1039) / 744;
+
+        const measureSideCell = (entry: SideEntry | undefined, x: number, atY: number, isOut: boolean): number => {
+          if (!entry) return 0;
+          const card = byId.get(entry.cardId);
+          const tx = x + tw + 2 * s;
+          const textW = COL_W - tw - 2 * s;
+          const prefix = `${isOut ? "-" : "+"}${entry.qty}x `;
+
+          doc.setFont("helvetica", "bold");
+          doc.setFontSize(bodyFs);
+          const pw = doc.getTextWidth(prefix);
+          const nameLines = (
+            doc.splitTextToSize(safe(card?.name ?? entry.cardId), Math.max(16, textW - pw)) as string[]
+          ).slice(0, 2);
+
+          let noteLines: string[] = [];
+          if (entry.note.trim()) {
+            doc.setFont("helvetica", "normal");
+            doc.setFontSize(noteFs);
+            noteLines = (doc.splitTextToSize(safe(entry.note.trim()), textW) as string[]).slice(0, 2);
+          }
+
+          const nameStep = bodyLh;
+          const textH = nameLines.length * nameStep + noteLines.length * noteLh + 1.5 * s;
+          const cellH = Math.max(th, textH);
+
+          if (!dryRun && atY + cellH <= MAX_Y + 0.5) {
+            const img = card ? imgCache.get(card.oracleId) ?? null : null;
+            if (img) doc.addImage(img, "JPEG", x, atY, tw, th);
+            else {
+              doc.setFillColor(...PANEL);
+              doc.rect(x, atY, tw, th, "F");
+            }
+            doc.setFont("helvetica", "bold");
+            doc.setFontSize(bodyFs);
+            doc.setTextColor(...(isOut ? BAD : GOOD));
+            doc.text(prefix, tx, atY + 3 * s);
+            doc.setTextColor(...INK);
+            nameLines.forEach((line, idx) => doc.text(line, tx + pw, atY + 3 * s + idx * nameStep));
+            if (noteLines.length > 0) {
+              doc.setFont("helvetica", "normal");
+              doc.setFontSize(noteFs);
+              doc.setTextColor(...MUTED);
+              const ny = atY + 3 * s + nameLines.length * nameStep;
+              noteLines.forEach((line, idx) => doc.text(line, tx, ny + idx * noteLh));
+            }
+          }
+          return cellH;
+        };
+
+        const rows = Math.max(mu.sideOut.length, mu.sideIn.length);
+        for (let r = 0; r < rows; r++) {
+          const h1 = measureSideCell(mu.sideOut[r], M, y, true);
+          const h2 = measureSideCell(mu.sideIn[r], M + COL_W + COL_GAP, y, false);
+          y += Math.max(h1, h2) + 1.6 * s;
+        }
+        y += 1.8 * s;
+      }
+
+      // 3. Hidden & Combat Tricks
+      const tw = 8.8 * s;
+      const th = (tw * 1039) / 744;
+
+      const renderNoteCard = (entry: HiddenEntry, x: number, atY: number): number => {
+        const card = byId.get(entry.cardId);
+        const tx = x + tw + 2 * s;
+        const textW = COL_W - tw - 2 * s;
+        const timingTag =
+          card && card.timing.length > 0 ? " " + card.timing.map((k) => `[${k[0].toUpperCase()}]`).join("") : "";
+
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(bodyFs);
+        const titleStr = safe((card?.name ?? entry.cardId) + timingTag);
+        const nameLines = (doc.splitTextToSize(titleStr, textW) as string[]).slice(0, 2);
+
+        let subLines: string[] = [];
+        let isUserNote = false;
+        if (entry.note.trim()) {
+          isUserNote = true;
+          doc.setFont("helvetica", "normal");
+          doc.setFontSize(noteFs);
+          subLines = (doc.splitTextToSize(safe(entry.note.trim()), textW) as string[]).slice(0, 3);
+        } else if (card?.text) {
+          doc.setFont("helvetica", "italic");
+          doc.setFontSize(rulesFs);
+          const cleanRules = card.text.replace(/:rb_[a-z0-9_]+:/g, "").replace(/\s+/g, " ");
+          subLines = (doc.splitTextToSize(safe(cleanRules), textW) as string[]).slice(0, 2);
+        }
+
+        const nameStep = bodyLh;
+        const subLh = isUserNote ? noteLh : rulesLh;
+        const textH = nameLines.length * nameStep + subLines.length * subLh + 1.5 * s;
+        const cellH = Math.max(th, textH);
+
+        if (!dryRun && atY + cellH <= MAX_Y + 0.5) {
+          const img = card ? imgCache.get(card.oracleId) ?? null : null;
+          if (img) doc.addImage(img, "JPEG", x, atY, tw, th);
+          else {
+            doc.setFillColor(...PANEL);
+            doc.rect(x, atY, tw, th, "F");
+          }
+          doc.setFont("helvetica", "bold");
+          doc.setFontSize(bodyFs);
+          doc.setTextColor(...INK);
+          nameLines.forEach((line, idx) => doc.text(line, tx, atY + 3 * s + idx * nameStep));
+          if (subLines.length > 0) {
+            doc.setFont("helvetica", isUserNote ? "normal" : "italic");
+            doc.setFontSize(isUserNote ? noteFs : rulesFs);
+            doc.setTextColor(...(isUserNote ? INK : MUTED));
+            const sy = atY + 3 * s + nameLines.length * nameStep;
+            subLines.forEach((line, idx) => doc.text(line, tx, sy + idx * subLh));
+          }
+        }
+        return cellH;
+      };
+
+      const renderNoteListInCol = (title: string, list: HiddenEntry[], x: number, startY: number): number => {
+        let cy = drawSectionTitle(title, x, COL_W, startY);
+        for (const entry of list) {
+          const h = renderNoteCard(entry, x, cy);
+          cy += h + 1.6 * s;
+        }
+        return cy;
+      };
+
+      const renderNoteListGrid = (title: string, list: HiddenEntry[], startY: number): number => {
+        let cy = drawSectionTitle(title, M, CONTENT_W, startY);
+        for (let idx = 0; idx < list.length; idx += 2) {
+          const h1 = renderNoteCard(list[idx], M, cy);
+          const h2 = list[idx + 1] ? renderNoteCard(list[idx + 1], M + COL_W + COL_GAP, cy) : 0;
+          cy += Math.max(h1, h2) + 1.6 * s;
+        }
+        return cy;
+      };
+
+      const hasHidden = mu.hidden.length > 0;
+      const hasTricks = mu.combatTricks.length > 0;
+      if (hasHidden && hasTricks) {
+        const y1 = renderNoteListInCol(t("pdf.hidden", { n: mu.hidden.length }), mu.hidden, M, y);
+        const y2 = renderNoteListInCol(
+          t("pdf.tricks", { n: mu.combatTricks.length }),
+          mu.combatTricks,
+          M + COL_W + COL_GAP,
+          y,
+        );
+        y = Math.max(y1, y2);
+      } else if (hasHidden) {
+        y = renderNoteListGrid(t("pdf.hidden", { n: mu.hidden.length }), mu.hidden, y);
+      } else if (hasTricks) {
+        y = renderNoteListGrid(t("pdf.tricks", { n: mu.combatTricks.length }), mu.combatTricks, y);
+      }
+
+      return y;
+    };
+
+    // Choose largest scale <= 1.0 that fits everything onto 1 A4 page
+    let scale = 1;
+    if (renderBody(1, true) > MAX_Y) {
+      let lo = 0.5;
+      let hi = 1;
+      for (let step = 0; step < 8; step++) {
+        const mid = (lo + hi) / 2;
+        if (renderBody(mid, true) <= MAX_Y) lo = mid;
+        else hi = mid;
+      }
+      scale = lo;
     }
-    doc.setPage(last);
+    renderBody(scale, false);
+
+    // Compact footer (1 page per matchup)
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(6.5);
+    doc.setTextColor(...MUTED);
+    doc.text("Riftbound Matchup Tracker", M, PAGE_H - 4.5);
+    doc.text(t("pdf.page", { n: i + 1 }), PAGE_W - M, PAGE_H - 4.5, { align: "right" });
   }
 
   doc.save(fileName(deck.name));

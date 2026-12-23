@@ -4,6 +4,7 @@ import { isLegalFor } from "./catalog";
 import { emptyMatchup, matchupKey } from "./store";
 import { CardImg, DomainDots } from "./CardImg";
 import { CardPool } from "./CardPool";
+import { SideboardSection } from "./SideboardSection";
 import { LIMITS } from "./validate";
 import { matchupsWithInfo } from "./pdfInfo";
 import { t, useLang } from "./i18n";
@@ -25,6 +26,7 @@ export function MatchupView({ data, cards, byId, update }: Props) {
   const [oppFilter, setOppFilter] = useState("");
   const [showPicker, setShowPicker] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [markTarget, setMarkTarget] = useState<"hidden" | "combatTricks">("hidden");
 
   const legends = useMemo(
     () =>
@@ -47,12 +49,62 @@ export function MatchupView({ data, cards, byId, update }: Props) {
     update((s) => ({ ...s, matchups: { ...s.matchups, [key]: fn(s.matchups[key] ?? emptyMatchup()) } }));
   };
 
-  const toggleHidden = (card: Card) =>
-    setMu((m) =>
-      m.hidden.some((h) => h.cardId === card.oracleId)
-        ? { ...m, hidden: m.hidden.filter((h) => h.cardId !== card.oracleId) }
-        : { ...m, hidden: [...m.hidden, { cardId: card.oracleId, note: "" }] },
+  const toggleList = (listKey: "hidden" | "combatTricks", card: Card) =>
+    setMu((m) => ({
+      ...m,
+      [listKey]: m[listKey].some((h) => h.cardId === card.oracleId)
+        ? m[listKey].filter((h) => h.cardId !== card.oracleId)
+        : [...m[listKey], { cardId: card.oracleId, note: "" }],
+    }));
+
+  const setListNote = (listKey: "hidden" | "combatTricks", cardId: string, note: string) =>
+    setMu((m) => ({
+      ...m,
+      [listKey]: m[listKey].map((x) => (x.cardId === cardId ? { ...x, note } : x)),
+    }));
+
+  const renderCardNotes = (
+    listKey: "hidden" | "combatTricks",
+    title: string,
+    emptyText: string,
+    notePh: string,
+  ) => {
+    const entries = mu[listKey];
+    return (
+      <section className="hidden-col">
+        <h3>{title}</h3>
+        <div className="hidden-list">
+          {entries.length === 0 && <p className="muted">{emptyText}</p>}
+          {entries.map((h) => {
+            const card = byId.get(h.cardId);
+            if (!card) return null;
+            return (
+              <div key={h.cardId} className="hidden-item">
+                <CardImg card={card} className="thumb" />
+                <div className="grow">
+                  <b>{card.name}</b>
+                  {card.timing.map((k) => (
+                    <span key={k} className={"tag kind-" + k}>
+                      {t(KIND_KEY[k])}
+                    </span>
+                  ))}
+                  <input
+                    maxLength={LIMITS.hiddenNote}
+                    placeholder={notePh}
+                    value={h.note}
+                    onChange={(e) => setListNote(listKey, h.cardId, e.target.value)}
+                  />
+                </div>
+                <button className="danger" onClick={() => toggleList(listKey, card)}>
+                  x
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      </section>
     );
+  };
 
   const played = useMemo(() => {
     if (!deck) return new Map<string, number>();
@@ -157,75 +209,104 @@ export function MatchupView({ data, cards, byId, update }: Props) {
                 <span className="muted"> ({Math.round((mu.wins / (mu.wins + mu.losses)) * 100)}%)</span>
               )}
             </div>
-            <label>
-              {t("mu.plan")}
-              <textarea
-                maxLength={LIMITS.plan}
-                rows={4}
-                value={mu.plan}
-                placeholder={t("mu.planPh")}
-                onChange={(e) => setMu((m) => ({ ...m, plan: e.target.value }))}
-              />
-            </label>
-            <label>
-              {t("mu.notes")}
-              <textarea
-                maxLength={LIMITS.notes}
-                rows={8}
-                value={mu.notes}
-                placeholder={t("mu.notesPh")}
-                onChange={(e) => setMu((m) => ({ ...m, notes: e.target.value }))}
-              />
-            </label>
-          </section>
-
-          <section className="hidden-col">
-            <h3>{t("mu.hidden", { n: mu.hidden.length })}</h3>
-            <div className="hidden-list">
-              {mu.hidden.length === 0 && <p className="muted">{t("mu.hiddenEmpty")}</p>}
-              {mu.hidden.map((h) => {
-                const card = byId.get(h.cardId);
-                if (!card) return null;
-                return (
-                  <div key={h.cardId} className="hidden-item">
-                    <CardImg card={card} className="thumb" />
-                    <div className="grow">
-                      <b>{card.name}</b>
-                      {card.timing.map((k) => (
-                        <span key={k} className={"tag kind-" + k}>
-                          {t(KIND_KEY[k])}
-                        </span>
-                      ))}
-                      <input
-                        maxLength={LIMITS.hiddenNote}
-                        placeholder={t("mu.notePh")}
-                        value={h.note}
-                        onChange={(e) =>
-                          setMu((m) => ({
-                            ...m,
-                            hidden: m.hidden.map((x) => (x.cardId === h.cardId ? { ...x, note: e.target.value } : x)),
-                          }))
-                        }
-                      />
-                    </div>
-                    <button className="danger" onClick={() => toggleHidden(card)}>
-                      x
-                    </button>
-                  </div>
-                );
-              })}
+            <div className="notes-fields">
+              <label>
+                {t("mu.plan")}
+                <textarea
+                  maxLength={LIMITS.plan}
+                  rows={5}
+                  value={mu.plan}
+                  placeholder={t("mu.planPh")}
+                  onChange={(e) => setMu((m) => ({ ...m, plan: e.target.value }))}
+                />
+              </label>
+              <label>
+                {t("mu.notes")}
+                <textarea
+                  maxLength={LIMITS.notes}
+                  rows={5}
+                  value={mu.notes}
+                  placeholder={t("mu.notesPh")}
+                  onChange={(e) => setMu((m) => ({ ...m, notes: e.target.value }))}
+                />
+              </label>
             </div>
           </section>
 
+          {renderCardNotes("hidden", t("mu.hidden", { n: mu.hidden.length }), t("mu.hiddenEmpty"), t("mu.notePh"))}
+          {renderCardNotes(
+            "combatTricks",
+            t("mu.tricks", { n: mu.combatTricks.length }),
+            t("mu.tricksEmpty"),
+            t("mu.tricksNotePh"),
+          )}
+
+          <SideboardSection
+            deck={deck}
+            sideIn={mu.sideIn}
+            sideOut={mu.sideOut}
+            byId={byId}
+            onChange={({ sideIn, sideOut }) => setMu((m) => ({ ...m, sideIn, sideOut }))}
+          />
+
           <section className="candidates">
-            <h3>{t("mu.candidates", { d: opp.domains.join("/") })}</h3>
+            <div className="candidates-head">
+              <h3>{t("mu.candidates", { d: opp.domains.join("/") })}</h3>
+              <div className="target-toggle">
+                <span className="muted small">{t("mu.markTarget")}</span>
+                <button
+                  type="button"
+                  className={markTarget === "hidden" ? "active" : ""}
+                  onClick={() => setMarkTarget("hidden")}
+                >
+                  {t("mu.targetHidden")}
+                </button>
+                <button
+                  type="button"
+                  className={markTarget === "combatTricks" ? "active" : ""}
+                  onClick={() => setMarkTarget("combatTricks")}
+                >
+                  {t("mu.targetTricks")}
+                </button>
+              </div>
+            </div>
             <CardPool
               cards={oppPool}
               kindFilter
               defaultKinds={["hidden", "reaction", "action"]}
-              onPick={(c) => toggleHidden(c)}
-              primaryLabel={(c) => (mu.hidden.some((h) => h.cardId === c.oracleId) ? t("mu.unmark") : t("mu.mark"))}
-              badge={(c) => (mu.hidden.some((h) => h.cardId === c.oracleId) ? "✔" : null)}
+              onPick={(c) => toggleList(markTarget, c)}
+              primaryLabel={(c) =>
+                markTarget === "hidden"
+                  ? mu.hidden.some((h) => h.cardId === c.oracleId)
+                    ? t("mu.unmarkHidden")
+                    : t("mu.markHidden")
+                  : mu.combatTricks.some((h) => h.cardId === c.oracleId)
+                    ? t("mu.unmarkTrick")
+                    : t("mu.markTrick")
+              }
+              secondary={(c) => {
+                const other = markTarget === "hidden" ? "combatTricks" : "hidden";
+                const has = mu[other].some((h) => h.cardId === c.oracleId);
+                return {
+                  label:
+                    other === "hidden"
+                      ? has
+                        ? t("mu.unmarkHidden")
+                        : t("mu.markHidden")
+                      : has
+                        ? t("mu.unmarkTrick")
+                        : t("mu.markTrick"),
+                  run: (card) => toggleList(other, card),
+                };
+              }}
+              badge={(c) => {
+                const inH = mu.hidden.some((h) => h.cardId === c.oracleId);
+                const inT = mu.combatTricks.some((h) => h.cardId === c.oracleId);
+                if (inH && inT) return "H · T";
+                if (inH) return "H";
+                if (inT) return "T";
+                return null;
+              }}
             />
           </section>
         </div>
