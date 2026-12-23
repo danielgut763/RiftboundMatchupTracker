@@ -7,6 +7,7 @@ import { CardPool } from "./CardPool";
 import { SideboardSection } from "./SideboardSection";
 import { LIMITS } from "./validate";
 import { matchupsWithInfo } from "./pdfInfo";
+import { getLegendPreset } from "./metaPresets";
 import { t, useLang } from "./i18n";
 
 const KIND_KEY = { hidden: "kind.hidden", reaction: "kind.reaction", action: "kind.action" } as const;
@@ -40,6 +41,7 @@ export function MatchupView({ data, cards, byId, update }: Props) {
     () => cards.filter((c) => c.type !== "Legend" && c.type !== "Rune" && isLegalFor(c, opp)),
     [cards, opp],
   );
+  const preset = useMemo(() => getLegendPreset(opp, cards), [opp, cards]);
 
   const key = deck && opp ? matchupKey(deck.id, opp.oracleId) : null;
   const mu: Matchup = (key && data.matchups[key]) || emptyMatchup();
@@ -57,6 +59,20 @@ export function MatchupView({ data, cards, byId, update }: Props) {
         : [...m[listKey], { cardId: card.oracleId, note: "" }],
     }));
 
+  const autofillList = (listKey: "hidden" | "combatTricks") => {
+    if (!preset) return;
+    const items = preset[listKey];
+    if (items.length === 0) return;
+    setMu((m) => {
+      const existing = new Set(m[listKey].map((h) => h.cardId));
+      const added = items
+        .filter((p) => !existing.has(p.card.oracleId))
+        .map((p) => ({ cardId: p.card.oracleId, note: "" }));
+      if (added.length === 0) return m;
+      return { ...m, [listKey]: [...m[listKey], ...added].slice(0, LIMITS.hidden) };
+    });
+  };
+
   const setListNote = (listKey: "hidden" | "combatTricks", cardId: string, note: string) =>
     setMu((m) => ({
       ...m,
@@ -70,14 +86,45 @@ export function MatchupView({ data, cards, byId, update }: Props) {
     notePh: string,
   ) => {
     const entries = mu[listKey];
+    const presetItems = preset?.[listKey] ?? null;
+    const pctById = new Map<string, number>();
+    if (presetItems) {
+      for (const p of presetItems) {
+        if (p.pct !== null) pctById.set(p.card.oracleId, p.pct);
+      }
+    }
+    const existingIds = new Set(entries.map((e) => e.cardId));
+    const missingCount = presetItems ? presetItems.filter((p) => !existingIds.has(p.card.oracleId)).length : 0;
+    const presetTitle =
+      preset?.sample != null ? t("mu.autofillTitle", { n: preset.sample }) : t("mu.autofillTitleNoSample");
+
     return (
       <section className="hidden-col">
-        <h3>{title}</h3>
+        <div className="hidden-col-head">
+          <h3>{title}</h3>
+          {presetItems &&
+            (presetItems.length === 0 ? (
+              <span className="muted small" title={presetTitle}>
+                {t("mu.autofillNone")}
+              </span>
+            ) : (
+              <button
+                type="button"
+                className="autofill-btn"
+                disabled={missingCount === 0}
+                onClick={() => autofillList(listKey)}
+                title={presetTitle}
+              >
+                {missingCount > 0 ? t("mu.autofill", { n: missingCount }) : t("mu.autofillDone")}
+              </button>
+            ))}
+        </div>
         <div className="hidden-list">
           {entries.length === 0 && <p className="muted">{emptyText}</p>}
           {entries.map((h) => {
             const card = byId.get(h.cardId);
             if (!card) return null;
+            const pct = pctById.get(h.cardId);
             return (
               <div key={h.cardId} className="hidden-item">
                 <CardImg card={card} className="thumb" />
@@ -88,6 +135,11 @@ export function MatchupView({ data, cards, byId, update }: Props) {
                       {t(KIND_KEY[k])}
                     </span>
                   ))}
+                  {pct !== undefined && (
+                    <span className="meta-pct" title={t("mu.metaPctTitle", { p: pct })}>
+                      {pct}%
+                    </span>
+                  )}
                   <input
                     maxLength={LIMITS.hiddenNote}
                     placeholder={notePh}

@@ -62,6 +62,10 @@ main { padding: 16px; max-width: 1500px; margin: 0 auto; }
 .score { display: flex; gap: 6px; align-items: center; }
 .score .sep { color: var(--muted); }
 .hidden-col, .notes, .candidates, .sideboard-section { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 12px; }
+.hidden-col-head { display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-bottom: 6px; }
+.hidden-col-head h3 { margin: 0; }
+.autofill-btn { font-size: 12px; padding: 3px 9px; }
+.meta-pct { display: inline-block; margin-left: 6px; font-size: 11px; font-weight: 600; color: var(--muted); vertical-align: middle; }
 .candidates, .sideboard-section { grid-column: 1 / -1; }
 .candidates-head { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
 .candidates-head h3 { margin: 0; }
